@@ -1,491 +1,441 @@
 "use client";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  ArrowRight,
+  Check,
+  Plus,
+  Minus,
+} from "lucide-react";
+import { pages, type Page, type Lang } from "./pages";
+import { recorder, type Signal } from "./signal";
+import Review from "./Review";
+import "./landing.css";
 
-/*
- * Deltanova landing — single-page magnet for design partners.
- *
- * Locked combination: paper · whisper · upgraded · clean
- *
- * Section flow (top → bottom):
- *   TopBar  →  Hero (tagline + headline + typewriter + lede + inline email form + social proof)
- *           →  Thesis (the quote, alone)
- *           →  How we work (3 numbered steps)
- *           →  Final CTA (Curious? + Start a conversation button)
- *           →  Footer
- *
- * One client module so reveal animations + form state + typewriter share scope.
- */
-
-import { motion } from "framer-motion";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import Cal, { getCalApi } from "@calcom/embed-react";
-import { isWorkEmail } from "@/lib/apply-schema";
-
-const CAL_LINK = "irina-velez-uwatgh/30min";
-const CAL_NAMESPACE = "30min";
-
-/* ─── Reveal — small fade + 8px rise on first viewport entry ──────────── */
-function Reveal({
-  children,
-  delay = 0,
-  className,
-}: {
-  children: ReactNode;
-  delay?: number;
-  className?: string;
-}) {
+type Props = { en: boolean; signal: Signal };
+const calendar = "https://cal.com/irina-velez-uwatgh/15min";
+function Decision({ en, signal }: Props) {
+  const [delta, setDelta] = useState(0);
+  const amount = (n: number) => n.toLocaleString(en ? "en-US" : "es-CO");
+  const lead = en ? "Management" : "Dirección";
+  const buyer = en ? "Purchasing" : "Compras";
+  function shift(n: number) {
+    setDelta(n);
+    signal("decision");
+  }
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.55, ease: [0.22, 0.9, 0.3, 1], delay }}
-      className={className}
-    >
-      {children}
-    </motion.div>
+    <div className="folio">
+      <div className="sheet">
+        <div className="meta between">
+          <span>{en ? "Purchasing policy" : "Política de compras"}</span>
+          <span>§ 04</span>
+        </div>
+        <p className="label">
+          <i />
+          {en ? "Before" : "Antes"}
+        </p>
+        <p className="clause old">
+          {en
+            ? "Management signs for purchases over "
+            : "Dirección firma las compras superiores a "}
+          COP&nbsp;{amount(5000000)}.
+        </p>
+        <p className="label">
+          <i />
+          {en ? "Now" : "Ahora"}
+        </p>
+        <p className="clause">
+          {en ? (
+            <>
+              Management signs for purchases <mark>equal to or</mark> over{" "}
+            </>
+          ) : (
+            <>
+              Dirección firma las compras <mark>iguales o</mark> superiores
+              a{" "}
+            </>
+          )}
+          COP&nbsp;{amount(5000000)}.
+        </p>
+        <div className="receipt">
+          <div className="between">
+            <p className="meta">{en ? "Try an amount" : "Prueba un monto"}</p>
+            <span className="meta">COP</span>
+          </div>
+          <div className="between amount">
+            <button
+              aria-label={en ? "One peso less" : "Restar un peso"}
+              disabled={delta === -1}
+              onClick={() => shift(delta - 1)}
+            >
+              <Minus size={17} />
+            </button>
+            <strong aria-live="polite">{amount(5000000 + delta)}</strong>
+            <button
+              aria-label={en ? "One peso more" : "Sumar un peso"}
+              disabled={delta === 1}
+              onClick={() => shift(delta + 1)}
+            >
+              <Plus size={17} />
+            </button>
+          </div>
+          <div className="verdict" aria-live="polite">
+            <span>
+              {en ? "Before" : "Antes"} · {delta > 0 ? lead : buyer}
+            </span>
+            <ArrowRight size={16} />
+            <b>
+              {en ? "Now" : "Ahora"} · {delta >= 0 ? lead : buyer}
+            </b>
+          </div>
+        </div>
+      </div>
+      <p className="caption">
+        {en
+          ? "Illustration · Purchasing signs below the threshold."
+          : "Caso ficticio · Por debajo del límite firma Compras."}
+      </p>
+    </div>
   );
 }
-
-/* ─── Hand-rolled typewriter (orange ▎ cursor) ────────────────────────── */
-function Typewriter({
-  words,
-  typeSpeed = 45,
-  deleteSpeed = 25,
-  holdMs = 2400,
-}: {
-  words: string[];
-  typeSpeed?: number;
-  deleteSpeed?: number;
-  holdMs?: number;
-}) {
-  const [i, setI] = useState(0);
-  const [text, setText] = useState("");
-  const [deleting, setDeleting] = useState(false);
-
+function Estimate({ en, signal }: Props) {
+  const [count, setCount] = useState("80"),
+    [minutes, setMinutes] = useState("45");
+  const valid = [count, minutes].every(
+    (s) => /^\d+$/.test(s) && +s >= 1 && +s <= 100000,
+  );
+  const result = ((+count * +minutes) / 60).toLocaleString(
+    en ? "en-US" : "es-CO",
+    { maximumFractionDigits: 2 },
+  );
+  return (
+    <div className="estimate">
+      <p className="meta">
+        {en ? "Your starting point" : "Tu punto de partida"}
+      </p>
+      {[count, minutes].map((n, i) => (
+        <label key={i}>
+          {i
+            ? en
+              ? "Minutes per review"
+              : "Minutos por revisión"
+            : en
+              ? "Reviews a month"
+              : "Revisiones al mes"}
+          <input
+            type="number"
+            step={1}
+            min={1}
+            max={100000}
+            value={n}
+            onBlur={() => signal("estimate")}
+            onChange={(e) => (i ? setMinutes : setCount)(e.target.value)}
+          />
+        </label>
+      ))}
+      <output aria-live="polite">
+        {valid ? (
+          <>
+            <b>{result}</b> {en ? "hours a month" : "horas al mes"}
+          </>
+        ) : en ? (
+          "Enter whole numbers between 1 and 100,000."
+        ) : (
+          "Ingresa números enteros de 1 a 100.000."
+        )}
+      </output>
+      <p>
+        {en
+          ? "Example inputs. This is time spent today. Measure it again in the pilot to find the actual difference."
+          : "Cifras de ejemplo. Es el tiempo que dedicas hoy. Vuelve a medirlo en el piloto para saber cuánto cambió."}
+      </p>
+    </div>
+  );
+}
+export default function Landing({ page, lang }: { page: Page; lang: Lang }) {
+  const en = lang === "en",
+    lab = page === "changes",
+    pilot = page === "pilot";
+  const signal = useMemo(() => recorder(page, lang), [page, lang]);
   useEffect(() => {
-    const word = words[i % words.length];
-    let t: ReturnType<typeof setTimeout>;
-    if (!deleting && text.length < word.length) {
-      t = setTimeout(() => setText(word.slice(0, text.length + 1)), typeSpeed);
-    } else if (!deleting && text.length === word.length) {
-      t = setTimeout(() => setDeleting(true), holdMs);
-    } else if (deleting && text.length > 0) {
-      t = setTimeout(() => setText(word.slice(0, text.length - 1)), deleteSpeed);
-    } else {
-      setDeleting(false);
-      setI((p) => (p + 1) % words.length);
-      return;
-    }
-    return () => clearTimeout(t);
-  }, [text, deleting, i, words, typeSpeed, deleteSpeed, holdMs]);
-
+    signal("view");
+    document.documentElement.lang = lang;
+  }, [lang, signal]);
+  const call =
+    calendar + "?utm_source=deltanova&utm_medium=website&utm_campaign=" + page;
+  const list =
+    "https://frontierinsiders.com/lista?lang=" +
+    lang +
+    "&utm_source=deltanova&utm_medium=referral&utm_campaign=fi_practical&utm_content=" +
+    page;
+  const email = "irina@deltanova.io";
+  const message = en
+    ? "Hi Irina, the review that takes the most time on my team is "
+    : "Hola Irina, la revisión que más tiempo le toma a mi equipo es ";
+  const mail =
+    "mailto:" +
+    email +
+    "?subject=" +
+    encodeURIComponent(en ? "Pilot for my team" : "Piloto para mi equipo") +
+    "&body=" +
+    encodeURIComponent(message);
   return (
-    <span>
-      {text}
-      <span className="blink" aria-hidden />
-    </span>
-  );
-}
-
-/* ─── Layout primitives ───────────────────────────────────────────────── */
-const containerStyle = "mx-auto w-full max-w-[1280px] px-6 md:px-12 lg:px-20";
-
-/* ═════════════════════════════════════════════════════════════════════
- *  TOP BAR
- * ═════════════════════════════════════════════════════════════════════ */
-function TopBar({ onCta }: { onCta: () => void }) {
-  return (
-    <div
-      className="sticky top-0 z-30 border-b border-[var(--ink-line)] backdrop-blur"
-      style={{ background: "color-mix(in srgb, var(--background) 72%, transparent)" }}
-    >
-      <div className={containerStyle + " flex items-center justify-between py-4"}>
-        <a href="#top" className="flex items-center">
-          <span className="font-semibold tracking-tight text-[18px]" style={{ color: "var(--orange)" }}>
-            deltanova
-          </span>
+    <main lang={lang} className={"dn " + page}>
+      <header className="wrap between nav">
+        <a
+          className="brand"
+          href={lab ? list : pages.home[lang][0]}
+          onClick={() => {
+            if (lab) signal("frontier");
+          }}
+        >
+          {lab ? (
+            <span className="insiders">
+              Frontier <em>Insiders</em>
+            </span>
+          ) : (
+            <>
+              <svg viewBox="0 0 40 36" width="34" height="31" aria-hidden>
+                <path
+                  fill="currentColor"
+                  d="M1 34 18 2l10 19-10 5-1-11-5 14Z"
+                />
+                <path fill="#d95320" d="M22 7 39 28 19 30 30 22Z" />
+              </svg>
+              deltanova
+            </>
+          )}
         </a>
-        <nav className="flex items-center gap-7">
-          <a href="#thesis" className="hidden md:inline text-sm text-[var(--ink-dim)] hover:text-[var(--foreground)] transition-colors">
-            Thesis
-          </a>
-          <a href="#how" className="hidden md:inline text-sm text-[var(--ink-dim)] hover:text-[var(--foreground)] transition-colors">
-            How we work
+        <nav>
+          <a
+            className="desk"
+            href={pilot ? pages.changes[lang][0] : pages.pilot[lang][0]}
+          >
+            {pilot
+              ? en
+                ? "Compare documents"
+                : "Comparar documentos"
+              : en
+                ? "The pilot"
+                : "El piloto"}
           </a>
           <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              onCta();
-            }}
-            className="text-sm font-medium transition-colors"
-            style={{ color: "var(--orange-vis)" }}
+            href={pages[page][en ? "es" : "en"][0]}
+            hrefLang={en ? "es" : "en"}
+            className="switch"
           >
-            Start a conversation →
+            {en ? "ES" : "EN"}
+          </a>
+          <a
+            className="toplink"
+            href={call}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => signal("calendar")}
+          >
+            {en ? "Talk to Irina" : "Hablar con Irina"}{" "}
+            <ArrowUpRight size={17} />
           </a>
         </nav>
-      </div>
-    </div>
-  );
-}
-
-/* ═════════════════════════════════════════════════════════════════════
- *  HERO (with inline email capture + success swap)
- * ═════════════════════════════════════════════════════════════════════ */
-const ROTATING = [
-  "Your customers feel an instant upgrade.",
-  "Your team stops fighting the operation.",
-  "Your business stops leaking time.",
-];
-
-type Status = "idle" | "submitting" | "success" | "error";
-
-function Hero({ emailInputRef }: { emailInputRef: React.RefObject<HTMLInputElement | null> }) {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<Status>("idle");
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (status === "submitting") return;
-
-    const trimmed = email.trim();
-    if (!trimmed) return;
-    if (!isWorkEmail(trimmed)) {
-      setErrorMsg("Please use a work email.");
-      return;
-    }
-
-    setErrorMsg(null);
-    setStatus("submitting");
-
-    try {
-      const res = await fetch("/api/apply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmed, locale: "en" }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        setErrorMsg(data?.error || "Submission rejected. Check the field and retry.");
-        setStatus("error");
-        return;
-      }
-      setStatus("success");
-    } catch {
-      setErrorMsg("Network error. Retry in a moment.");
-      setStatus("error");
-    }
-  }
-
-  useEffect(() => {
-    if (status !== "success") return;
-    (async () => {
-      const cal = await getCalApi({ namespace: CAL_NAMESPACE });
-      cal("ui", { hideEventTypeDetails: false, layout: "month_view" });
-    })();
-  }, [status]);
-
-  if (status === "success") {
-    return (
-      <section
-        className="relative flex min-h-[calc(100vh-60px)] flex-col py-24 md:py-28"
-        id="top"
-      >
-        <div className={containerStyle}>
-          <Reveal>
-            <h1 className="h1 max-w-[22ch]">Thanks for reaching out.</h1>
-          </Reveal>
-          <Reveal delay={0.08}>
-            <p className="lede mt-10 max-w-[52ch]">
-              Would love to hear what brought you here, walk you through what we&rsquo;re building at deltanova, and explore working together. Pick a slot that works for you below.
-            </p>
-          </Reveal>
-          <Reveal delay={0.14}>
-            <div className="mt-14" style={{ height: 720 }}>
-              <Cal
-                namespace={CAL_NAMESPACE}
-                calLink={CAL_LINK}
-                style={{ width: "100%", height: "100%", overflow: "scroll" }}
-                config={{ layout: "month_view", email: email.trim() }}
-              />
-            </div>
-          </Reveal>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section
-      className="relative flex min-h-[calc(100vh-60px)] flex-col justify-center py-24 md:py-28"
-      id="top"
-    >
-      <div className={containerStyle}>
-        <Reveal>
-          <div className="eyebrow mb-7">
-            AI-native operations, <span className="accent">delivered transparent</span>.
-          </div>
-        </Reveal>
-
-        <Reveal delay={0.06}>
-          <h1 className="h1 max-w-[18ch]">
-            <span className="muted-half">Your business,</span>
-            <br />
-            upgraded.
-          </h1>
-        </Reveal>
-
-        <Reveal delay={0.12}>
-          <div
-            className="mt-12 flex items-center gap-3.5 text-[clamp(20px,2.2vw,28px)] font-medium leading-[1.25]"
-            style={{ minHeight: "1.6em" }}
-          >
-            <span
-              aria-hidden
-              className="mono select-none"
-              style={{ color: "var(--orange-vis)", fontSize: "0.7em" }}
-            >
-              ▎
-            </span>
-            <span style={{ color: "var(--ink-strong)" }}>
-              <Typewriter words={ROTATING} />
-            </span>
-          </div>
-        </Reveal>
-
-        <Reveal delay={0.18}>
-          <p className="lede mt-10 max-w-[44ch]">
-            Without the AI-adoption project. Without your team, your clients, or your stakeholders noticing the change.
+      </header>
+      {lab ? (
+        <section className="wrap intro">
+          <p className="kicker">
+            {en
+              ? "Field guide 01  /  Document review"
+              : "Guía práctica 01  /  Revisión documental"}
           </p>
-        </Reveal>
-
-        <Reveal delay={0.24}>
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="mt-14 flex flex-wrap items-center gap-4 max-w-[560px]"
-          >
-            <input
-              ref={emailInputRef}
-              id="hero-email"
-              aria-label="Work email"
-              type="email"
-              className="input-line flex-1 min-w-[260px]"
-              placeholder="you@company.com"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (errorMsg) setErrorMsg(null);
-              }}
-              disabled={status === "submitting"}
-            />
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={!email.trim() || status === "submitting"}
-            >
-              {status === "submitting" ? (
-                "Submitting…"
+          <h1>
+            {en ? "What changed" : "¿Qué cambió"}{" "}
+            <em>{en ? "in the new version?" : "en la nueva versión?"}</em>
+          </h1>
+          <p className="lede">
+            {en
+              ? "The amount stayed the same. Three extra words changed who signs. Check the example or compare two texts of your own."
+              : "El monto sigue igual. Dos palabras cambian quién firma la compra. Revisa el ejemplo o compara tus propios textos."}
+          </p>
+        </section>
+      ) : (
+        <section className="wrap hero">
+          <div className="pitch">
+            <p className="kicker">
+              {pilot
+                ? en
+                  ? "Paid pilot  /  Operations"
+                  : "Piloto pago  /  Operaciones"
+                : en
+                  ? "AI for operations teams"
+                  : "IA para equipos de operaciones"}
+            </p>
+            <h1>
+              {pilot ? (
+                en ? (
+                  <>
+                    Which review <em>takes hours?</em>
+                  </>
+                ) : (
+                  <>
+                    ¿Qué revisión <em>te toma horas?</em>
+                  </>
+                )
+              ) : en ? (
+                <>
+                  Three words change <em>who signs.</em>
+                </>
               ) : (
                 <>
-                  Start a conversation <span className="arrow">→</span>
+                  Dos palabras cambian <em>quién firma.</em>
                 </>
               )}
-            </button>
-          </form>
-        </Reveal>
-
-        {errorMsg && (
-          <div
-            role="alert"
-            className="mono mt-5 text-[12px]"
-            style={{ color: "#b54b27", letterSpacing: "0.02em" }}
-          >
-            ! {errorMsg}
+            </h1>
+            <p className="lede">
+              {pilot
+                ? en
+                  ? "Pick one recurring decision. We build a prototype with your team and measure review time, corrections and the exceptions that still need a person."
+                  : "Elige una decisión que se repite. Construimos un prototipo con tu equipo y medimos tiempo de revisión, correcciones y excepciones que requieren criterio humano."
+                : en
+                  ? "Who signs a COP 5,000,000 purchase order? Add or subtract a peso. At Deltanova, we build AI prototypes to help your team catch exceptions like this one."
+                  : "¿Quién aprueba una compra de cinco millones exactos? Suma o resta un peso. En Deltanova creamos prototipos con IA para que tu equipo detecte excepciones como esta."}
+            </p>
+            <div className="actions">
+              {pilot ? (
+                <a
+                  className="primary"
+                  href={call}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => signal("calendar")}
+                >
+                  {en ? "Discuss my case" : "Hablar de mi caso"}{" "}
+                  <ArrowUpRight />
+                </a>
+              ) : (
+                <a className="primary" href="#comparar">
+                  {en ? "Compare my documents" : "Comparar mis documentos"}{" "}
+                  <ArrowDown />
+                </a>
+              )}
+              <a
+                className="textlink"
+                href={pilot ? pages.changes[lang][0] : "#piloto"}
+              >
+                {pilot
+                  ? en
+                    ? "Try the example"
+                    : "Probar el ejemplo"
+                  : en
+                    ? "How we work"
+                    : "Cómo trabajamos"}{" "}
+                <ArrowRight size={16} />
+              </a>
+            </div>
           </div>
-        )}
-
-        <Reveal delay={0.3}>
-          <p
-            className="mono mt-8 text-[13px]"
-            style={{ color: "var(--ink-faint)", letterSpacing: "0.02em" }}
-          >
-            Running with one design partner in field services.{" "}
-            <span style={{ color: "var(--ink-dim)" }}>9 seats open.</span>
-          </p>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* ═════════════════════════════════════════════════════════════════════
- *  THESIS
- * ═════════════════════════════════════════════════════════════════════ */
-function Thesis() {
-  return (
-    <section id="thesis" className="hairline py-24 md:py-32">
-      <div className={containerStyle}>
-        <Reveal>
-          <blockquote
-            className="m-0 font-medium tracking-tight max-w-[22ch]"
-            style={{
-              fontSize: "clamp(28px, 4.6vw, 60px)",
-              lineHeight: 1.08,
-              letterSpacing: "-0.02em",
-            }}
-          >
-            Make AI adoption transparent.
-            <br />
-            Customers don&rsquo;t realize they adopted AI.
-            <br />
-            <span className="muted-half">They realize their business got better.</span>
-          </blockquote>
-        </Reveal>
-        <Reveal delay={0.08}>
-          <div className="mono mt-10 text-[12px]" style={{ color: "var(--ink-faint)", letterSpacing: "0.04em" }}>
-            Deltanova thesis
+          {pilot ? (
+            <Estimate en={en} signal={signal} />
+          ) : (
+            <Decision en={en} signal={signal} />
+          )}
+        </section>
+      )}
+      {!pilot && <Review en={en} lab={lab} signal={signal} />}
+      <section id="piloto" className="sell">
+        <div className="wrap offer">
+          <div>
+            <p className="kicker">
+              {lab ? "Frontier Insiders · Deltanova" : "Deltanova"}
+            </p>
+            <h2>
+              {en ? (
+                <>
+                  Bring us one <em>real decision.</em>
+                </>
+              ) : (
+                <>
+                  Trae una decisión <em>de tu operación.</em>
+                </>
+              )}
+            </h2>
+            <p className="lede">
+              {en
+                ? "In 15 minutes with Irina Vélez, identify the review that takes hours and decide if a paid pilot makes sense. Describe the process without sharing confidential files."
+                : "En 15 minutos con Irina Vélez, identifica la revisión que toma horas y decide si vale la pena hacer un piloto pago. Basta con describir el proceso, sin compartir archivos confidenciales."}
+            </p>
+            <div className="actions">
+              <a
+                className="primary"
+                href={call}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => signal("calendar")}
+              >
+                {en ? "Book 15 minutes" : "Agendar 15 minutos"} <ArrowUpRight />
+              </a>
+              <a
+                className="textlink"
+                href={mail}
+                onClick={() => signal("email")}
+              >
+                {email}
+              </a>
+            </div>
           </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* ═════════════════════════════════════════════════════════════════════
- *  HOW WE WORK
- * ═════════════════════════════════════════════════════════════════════ */
-const STEPS = [
-  {
-    n: "01",
-    line: "You walk us through the business.",
-    sub: "Three deep conversations. We learn what’s leaking: customers, money, bottlenecks. You don’t prepare anything; the questions sharpen the answers.",
-  },
-  {
-    n: "02",
-    line: "We rebuild on top of your systems.",
-    sub: "You open the data and workflows. We design and ship the agents that handle the draining work. Mostly async. No design meetings, no project to manage.",
-  },
-  {
-    n: "03",
-    line: "Your business runs itself.",
-    sub: "Your team gets their time back. Your customers feel the upgrade. We tighten and extend the agents over time as you scale.",
-  },
-];
-
-function HowWeWork() {
-  return (
-    <section id="how" className="hairline py-24 md:py-32">
-      <div className={containerStyle}>
-        <Reveal>
-          <h2 className="h2 max-w-[22ch]">How we work.</h2>
-        </Reveal>
-
-        <div className="mt-14 max-w-[880px]">
-          {STEPS.map((s, i) => (
-            <Reveal key={s.n} delay={0.06 + i * 0.08}>
-              <div className="stanza">
-                <span className="n">{s.n}</span>
-                <div className="copy">
-                  {s.line}
-                  <span className="sub">{s.sub}</span>
-                </div>
+          <div className="scope">
+            <h3>{en ? "What the pilot includes" : "Qué incluye el piloto"}</h3>
+            {(en
+              ? [
+                  [
+                    "A baseline",
+                    "Choose a set of closed cases. Count minutes, corrections and missed exceptions.",
+                  ],
+                  [
+                    "A working prototype",
+                    "AI prepares a decision with evidence. Your reviewer can correct it, approve it or stop it.",
+                  ],
+                  [
+                    "A comparison",
+                    "Test on fresh cases and compare results with today’s process before deciding whether to roll it out.",
+                  ],
+                ]
+              : [
+                  [
+                    "Un punto de partida",
+                    "Elegimos casos cerrados y contamos minutos, correcciones y excepciones que pasaron inadvertidas.",
+                  ],
+                  [
+                    "Un prototipo que puedes probar",
+                    "La IA prepara una decisión con sus fuentes. Tu equipo puede corregirla, aprobarla o detenerla.",
+                  ],
+                  [
+                    "Una prueba con casos nuevos",
+                    "Comparamos los resultados con el proceso actual antes de decidir si lo llevamos a producción.",
+                  ],
+                ]
+            ).map(([title, body]) => (
+              <div key={title}>
+                <Check size={18} />
+                <p>
+                  <b>{title}</b>
+                  {body}
+                </p>
               </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ═════════════════════════════════════════════════════════════════════
- *  FINAL CTA
- * ═════════════════════════════════════════════════════════════════════ */
-function FinalCTA({ onCta }: { onCta: () => void }) {
-  return (
-    <section className="hairline py-24 md:py-32">
-      <div className={containerStyle}>
-        <Reveal>
-          <h2 className="h2 max-w-[22ch]">Curious?</h2>
-        </Reveal>
-        <Reveal delay={0.08}>
-          <div className="mt-10">
-            <button type="button" className="btn btn-primary" onClick={onCta}>
-              Start a conversation <span className="arrow">→</span>
-            </button>
+            ))}
+            <p className="terms">
+              {en
+                ? "Deltanova defines scope and price with you before work starts."
+                : "Deltanova acuerda contigo el alcance y el precio antes de empezar."}
+            </p>
           </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* ═════════════════════════════════════════════════════════════════════
- *  FOOTER
- * ═════════════════════════════════════════════════════════════════════ */
-function Footer({ onCta }: { onCta: () => void }) {
-  return (
-    <footer className="hairline py-12">
-      <div className={containerStyle + " flex flex-wrap items-center justify-between gap-6"}>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2" style={{ opacity: 0.85 }}>
-          <span className="font-semibold tracking-tight text-[14px]" style={{ color: "var(--orange)" }}>
-            deltanova
-          </span>
-          <span className="mono text-[12px]" style={{ color: "var(--ink-faint)", letterSpacing: "0.04em" }}>
-            © 2026
-          </span>
-          <a
-            href="/privacy"
-            className="mono text-[12px] hover:text-[var(--foreground)] transition-colors"
-            style={{ color: "var(--ink-faint)", letterSpacing: "0.04em" }}
-          >
-            Privacy
-          </a>
         </div>
-        <div className="mono flex gap-7 text-[12px]" style={{ color: "var(--ink-dim)" }}>
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              onCta();
-            }}
-            className="hover:text-[var(--foreground)] transition-colors"
-            style={{ color: "var(--ink-dim)" }}
-          >
-            Start a conversation
-          </a>
-        </div>
-      </div>
-    </footer>
-  );
-}
-
-/* ═════════════════════════════════════════════════════════════════════
- *  LANDING — composer
- * ═════════════════════════════════════════════════════════════════════ */
-export default function Landing() {
-  const emailInputRef = useRef<HTMLInputElement | null>(null);
-
-  const focusHeroEmail = useCallback(() => {
-    if (emailInputRef.current) {
-      emailInputRef.current.focus();
-    } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  }, []);
-
-  return (
-    <div className="relative">
-      <TopBar onCta={focusHeroEmail} />
-      <Hero emailInputRef={emailInputRef} />
-      <Thesis />
-      <HowWeWork />
-      <FinalCTA onCta={focusHeroEmail} />
-      <Footer onCta={focusHeroEmail} />
-    </div>
+      </section>
+      <footer className="wrap between">
+        <a href={pages.home[lang][0]}>Deltanova S.A.S.</a>
+        <a href={list} onClick={() => signal("frontier")}>
+          Frontier Insiders <ArrowUpRight size={14} />
+        </a>
+        <Link href="/privacy">{en ? "Privacy" : "Privacidad"}</Link>
+      </footer>
+    </main>
   );
 }

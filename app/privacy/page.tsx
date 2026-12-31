@@ -31,7 +31,7 @@ const listStyle =
 
 export default function PrivacyPage() {
   return (
-    <main className="flex-1">
+    <main className="flex-1" lang="en">
       {/* ─── Top bar (matches landing) ────────────────────────────── */}
       <div
         className="sticky top-0 z-30 border-b border-[var(--ink-line)] backdrop-blur"

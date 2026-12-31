@@ -1,9 +1,7 @@
 import Landing from "@/components/landing/Landing";
+import { meta } from "@/components/landing/pages";
 
-export default function HomePage() {
-  return (
-    <main className="flex-1">
-      <Landing />
-    </main>
-  );
+export const metadata = meta("home", "es");
+export default function Home() {
+  return <Landing page="home" lang="es" />;
 }
