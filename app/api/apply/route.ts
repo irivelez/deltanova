@@ -38,7 +38,6 @@ export async function POST(req: NextRequest) {
   }
 
   const app = parsed.data;
-  console.log("[apply] submission", JSON.stringify(app));
 
   // Supabase is the canonical store. If it fails, return 500 so the client
   // can retry; we don't want submissions silently dropped.
